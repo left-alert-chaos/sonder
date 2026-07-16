@@ -1,0 +1,7 @@
+[package]
+name = "sonder"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+smithay = "0.7.0"
