@@ -1,0 +1,3 @@
+smithay/
+*/__pycache__/
+target/
