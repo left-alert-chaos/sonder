@@ -4,4 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-smithay = "0.7.0"
+smithay = { git = "https://github.com/Smithay/smithay.git" }
+default-features = false
+features = [
+	"backend_winit",
+	"wayland_frontend",
+	"desktop",
+]
