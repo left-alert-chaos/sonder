@@ -39,3 +39,18 @@ pub struct Sonder {
     pub popups: PopupManager,
     pub seat: Seat<Self>,
 }
+
+impl Sonder {
+    pub fn new(event_loop: &mut EventLoop<Self>, display: Display<Self>) -> Self {
+        let start_time = std::time::Instant::now();
+
+        let dh = display.handle();
+        
+        //initialize implementations of wayland protocols
+        let compositor_state = CompositorState::new::<Self>(&dh);
+        let xdg_shell_state = XdgShellState::new::<Self>(&dh);
+        let shm_state = ShmState::new::<Self>(&dh, vec![]);
+        let popups = PopupManager::default();
+        let output_manager_state = OutputManagerState::new_with_xdg_output::<Self>(&dh);
+    }
+}
