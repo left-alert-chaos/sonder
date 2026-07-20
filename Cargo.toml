@@ -3,8 +3,8 @@ name = "sonder"
 version = "0.1.0"
 edition = "2024"
 
-[dependencies]
-smithay = { git = "https://github.com/Smithay/smithay.git" }
+[dependencies.smithay]
+git = "https://github.com/Smithay/smithay.git"
 default-features = false
 features = [
 	"backend_winit",
