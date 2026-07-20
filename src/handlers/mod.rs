@@ -1,3 +1,6 @@
+mod compositor;
+mod xdg_shell;
+
 use crate::Sonder;
 
 use smithay::{
