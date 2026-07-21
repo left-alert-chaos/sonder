@@ -87,6 +87,15 @@ impl Sonder {
         }
     }
 
+    pub fn surface_under(&self, pos: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
+        //if there is a window under the mouse, which of its surfaces is under the mouse
+        self.space.element_under(pos).and_then(|(window, location)| {
+            window
+                .surface_under(pos - location.to_f64(), WindowSurfaceType::ALL)
+                .map(|(surface, point)| (surface, (point + location).to_f64()))
+        })
+    }
+
     fn init_wayland_listener(display: Display<Sonder>, event_loop: &mut EventLoop<Self>) -> OsString {
         let listening_socket = ListeningSocketSource::new_auto().expect("Couldln't create wayland socket!");
         let socket_name = listening_socket.socket_name().to_os_string();
