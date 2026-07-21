@@ -52,6 +52,68 @@ impl Sonder {
         let shm_state = ShmState::new::<Self>(&dh, vec![]);
         let popups = PopupManager::default();
         let output_manager_state = OutputManagerState::new_with_xdg_output::<Self>(&dh);
+
+        //responsible for clipboard and drag-and-drop
+        let data_device_state = DataDeviceState::new::<Self>(&dh);
+
+        let mut seat_state = SeatState::new();
+        let mut seat: Seat<Self> = seat_state.new_wl_seat(&dh, "Sonder");
+
+        //FIXME this shouldn't assume that there is always a keyboard and mouse
+        seat.add_keyboard(Default::default(), 200, 25).unwrap();
+        seat.add_pointer();
+
+        let space = Space::default();
+
+        //setup the wayland socket
+        let socket_name = Self::init_wayland_listener(display, event_loop);
+        
+        let loop_signal = event_loop.get_signal();
+
+        Self {
+            start_time,
+            display_handle: dh,
+            space,
+            loop_signal,
+            socket_name,
+            compositor_state,
+            xdg_shell_state,
+            shm_state,
+            output_manager_state,
+            seat_state,
+            data_device_state,
+            popups,
+            seat,
+        }
+    }
+
+    fn init_wayland_listener(display: Display<Sonder>, event_loop: &mut EventLoop<Self>) -> OsString {
+        let listening_socket = ListeningSocketSource::new_auto().expect("Couldln't create wayland socket!");
+        let socket_name = listening_socket.socket_name().to_os_string();
+        let loop_handle = event_loop.handle();
+
+        loop_handle
+            .insert_source(listening_socket, move |client_stream, _, state| {
+                state
+                    .display_handle
+                    .insert_client(client_stream, Arc::new(ClientState::default()))
+                    .unwrap();
+            })
+            .unwrap(); 
+
+        loop_handle
+            .insert_source(
+                Generic::new(display, Interest::READ, Mode::Level),
+                |_, display, state| {
+                    unsafe {
+                        display.get_mut().dispatch_clients(state).unwrap();
+                    }
+                    Ok(PostAction::Continue)
+                }
+            )
+            .unwrap();
+
+        socket_name
     }
 }
 
