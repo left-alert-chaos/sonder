@@ -54,3 +54,14 @@ impl Sonder {
         let output_manager_state = OutputManagerState::new_with_xdg_output::<Self>(&dh);
     }
 }
+
+/// Data associated with a client that connects to Sonder; one instance per client.
+#[derive(Default)]
+pub struct ClientState {
+    pub compositor_state: CompositorClientState,
+}
+
+impl ClientData for ClientState {
+    fn initialized(&self, _client_id: ClientId) {}
+    fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
+}
