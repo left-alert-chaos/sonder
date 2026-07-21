@@ -51,8 +51,8 @@ impl ResizeSurfaceGrab {
         edge: ResizeEdge,
         initial_window_rect: Rectangle<i32, Logical>,
     ) -> Self {
-        ResizeSufaceState::with(window.toplevel().unwrap().wl_surface(), |state| {
-            *state = ResizeSufaceState::Resizing { edge, initial_rect: initial_window_rect };
+        ResizeSurfaceState::with(window.toplevel().unwrap().wl_surface(), |state| {
+            *state = ResizeSurfaceState::Resizing { edge, initial_rect: initial_window_rect };
         });
 
         Self {
@@ -290,4 +290,51 @@ impl ResizeSurfaceState {
             Self::Idle => None,
         }
     }
+}
+
+/// Should be called on WlSurface::commit
+pub fn handle_commit(space: &mut Space<Window>, surface: &WlSurface) -> Option<()> {
+    //find the window that the surface belongs to
+    let window = space
+        .elements()
+        .find(|w| w.toplevel().unwrap().wl_surface() == surface)
+        .cloned()?;
+    let mut window_loc = space.element_location(&window)?;
+    let geometry = window.geometry();
+
+    let new_loc: Point<Option<i32>, Logical> = ResizeSurfaceState::with(surface, |state| {
+        state
+            .commit()
+            .and_then(|(edge, initial_rect)| {
+                //move window location if it's being resized by top or left. Otherwise, it would
+                //stay in place and the bottom right corner would move
+                edge.intersects(ResizeEdge::TOP_LEFT).then(|| {
+                    //if intersection, get amount changed and add to location
+                    let new_x = edge
+                        .intersects(ResizeEdge::LEFT)
+                        .then_some(initial_rect.loc.x + (initial_rect.size.w - geometry.size.w));
+
+                    let new_y = edge
+                        .intersects(ResizeEdge::TOP)
+                        .then_some(initial_rect.loc.y + (initial_rect.size.h - geometry.size.h));
+
+                    (new_x, new_y).into()
+                })
+            })
+            .unwrap_or_default()
+    });
+
+    if let Some(new_x) = new_loc.x {
+        window_loc.x = new_x;
+    }
+
+    if let Some(new_y) = new_loc.y {
+        window_loc.y = new_y;
+    }
+
+    if new_loc.x.is_some() || new_loc.y.is_some() {
+        space.map_element(window, window_loc, false);
+    }
+
+    Some(())
 }
