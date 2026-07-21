@@ -11,7 +11,7 @@ use smithay::{
 pub struct MoveSurfaceGrab {
     pub start_data: GrabStartData<Sonder>,
     pub window: Window,
-    pub intitial_window_loc: Point<i32, Logical>,
+    pub initial_window_loc: Point<i32, Logical>,
 }
 
 impl PointerGrab<Sonder> for MoveSurfaceGrab {
@@ -28,7 +28,7 @@ impl PointerGrab<Sonder> for MoveSurfaceGrab {
         //how far has the mouse moved since the grab started?
         let delta = event.location - self.start_data.location;
         
-        let new_loc = self.intitial_window_loc.to_f64() + delta;
+        let new_loc = self.initial_window_loc.to_f64() + delta;
 
         //move grabbed window to top of stacked windows and set it to focused.
         data.space
