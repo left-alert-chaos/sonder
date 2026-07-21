@@ -19,7 +19,7 @@ impl PointerGrab<Sonder> for MoveSurfaceGrab {
             &mut self,
             data: &mut Sonder,
             handle: &mut PointerInnerHandle<'_, Sonder>,
-            focus: Option<(<Sonder as smithay::input::SeatHandler>::PointerFocus, Point<f64, Logical>)>,
+            _focus: Option<(<Sonder as smithay::input::SeatHandler>::PointerFocus, Point<f64, Logical>)>,
             event: &MotionEvent,
         ) {
         //no clients have pointer focus during the grab
@@ -142,5 +142,5 @@ impl PointerGrab<Sonder> for MoveSurfaceGrab {
         &self.start_data
     }
 
-    fn unset(&mut self, data: &mut Sonder) {}
+    fn unset(&mut self, _data: &mut Sonder) {}
 }
