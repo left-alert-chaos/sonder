@@ -70,7 +70,7 @@ impl PointerGrab<Sonder> for ResizeSurfaceGrab {
             &mut self,
             data: &mut Sonder,
             handle: &mut PointerInnerHandle<'_, Sonder>,
-            focus: Option<(<Sonder as smithay::input::SeatHandler>::PointerFocus, Point<f64, Logical>)>,
+            _focus: Option<(<Sonder as smithay::input::SeatHandler>::PointerFocus, Point<f64, Logical>)>,
             event: &MotionEvent,
         ) {
         handle.motion(data, None, event);

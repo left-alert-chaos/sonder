@@ -59,7 +59,7 @@ impl WaylandDndGrabHandler for Sonder {
     fn dnd_requested<S: Source>(
             &mut self,
             source: S,
-            icon: Option<WlSurface>,
+            _icon: Option<WlSurface>,
             seat: Seat<Self>,
             serial: Serial,
             type_: GrabType,
