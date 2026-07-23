@@ -8,7 +8,7 @@ use smithay::{
         winit::{self, WinitEvent},
     },
     output::{Mode, Output, PhysicalProperties, Subpixel},
-    reexports::calloop::EventLoop,
+    reexports::{calloop::EventLoop, wayland_server::Display},
     utils::{Rectangle, Transform}
 };
 
@@ -113,4 +113,40 @@ pub fn init_winit(
     })?;
 
     Ok(())
+}
+
+//build a Sonder object and start the event loop
+pub fn start() -> Result<(), Box<dyn std::error::Error>> {
+    let mut event_loop: EventLoop<Sonder> = EventLoop::try_new()?;
+    let display: Display<Sonder> = Display::new()?;
+    let mut state = Sonder::new(&mut event_loop, display);
+    crate::winit::init_winit(&mut event_loop, &mut state)?;
+
+    //set WAYLAND_DISPLAY to Sonder's socket
+    unsafe {
+        std::env::set_var("WAYLAND_DISPLAY", &state.socket_name);
+    };
+
+    spawn_client();
+
+    event_loop.run(None, &mut state, move |_| {
+
+    })?;
+
+    Ok(())
+}
+
+fn spawn_client() {
+    let mut args = std::env::args().skip(1);
+    let flag = args.next();
+    let arg = args.next();
+
+    match (flag.as_deref(), arg) {
+        (Some("-c") | Some("--command"), Some(command)) => {
+            std::process::Command::new(command).spawn().ok();
+        }
+        _ => {
+            std::process::Command::new("weston-terminal").spawn().ok();
+        }
+    }
 }

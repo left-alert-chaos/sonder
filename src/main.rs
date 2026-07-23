@@ -3,6 +3,7 @@ mod state;
 mod handlers;
 mod input;
 mod winit;
+mod tty;
 
 use smithay::{
     reexports::{calloop::EventLoop, wayland_server::Display},
@@ -22,7 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    start()
+    winit::start()
 }
 
 fn license() {
@@ -50,46 +51,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.");
 }
 
-//build a Sonder object and start the event loop
-fn start() -> Result<(), Box<dyn std::error::Error>> {
-    let mut event_loop: EventLoop<Sonder> = EventLoop::try_new()?;
-    let display: Display<Sonder> = Display::new()?;
-    let mut state = Sonder::new(&mut event_loop, display);
-    crate::winit::init_winit(&mut event_loop, &mut state)?;
 
-    //set WAYLAND_DISPLAY to Sonder's socket
-    unsafe {
-        std::env::set_var("WAYLAND_DISPLAY", &state.socket_name);
-    };
-
-    spawn_client();
-
-    event_loop.run(None, &mut state, move |_| {
-
-    })?;
-
-    Ok(())
-}
 
 fn init_logging() {
     if let Ok(env_filter) = tracing_subscriber::EnvFilter::try_from_default_env() {
         tracing_subscriber::fmt().with_env_filter(env_filter).init();
     } else {
         tracing_subscriber::fmt().init();
-    }
-}
-
-fn spawn_client() {
-    let mut args = std::env::args().skip(1);
-    let flag = args.next();
-    let arg = args.next();
-
-    match (flag.as_deref(), arg) {
-        (Some("-c") | Some("--command"), Some(command)) => {
-            std::process::Command::new(command).spawn().ok();
-        }
-        _ => {
-            std::process::Command::new("weston-terminal").spawn().ok();
-        }
     }
 }
