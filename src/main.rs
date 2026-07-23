@@ -4,7 +4,10 @@ mod handlers;
 mod input;
 mod winit;
 
-use smithay::reexports::{calloop::EventLoop, wayland_server::Display};
+use smithay::{
+    reexports::{calloop::EventLoop, wayland_server::Display},
+    backend::libinput::{LibinputInputBackend},
+};
 pub use state::Sonder;
 
 use std::env;

@@ -79,7 +79,7 @@ pub fn init_winit(
                         [&state.space],
                         &[],
                         &mut damage_tracker,
-                        [0.1, 0.1, 0.1, 0.1],
+                        [0.0, 0.0, 0.0, 1.0],
                     )
                     .unwrap();
                 }
