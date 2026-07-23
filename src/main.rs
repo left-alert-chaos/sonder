@@ -1,14 +1,9 @@
 mod grabs;
 mod state;
 mod handlers;
-mod input;
-mod winit;
-mod tty;
+mod backend;
+use backend::winit;
 
-use smithay::{
-    reexports::{calloop::EventLoop, wayland_server::Display},
-    backend::libinput::{LibinputInputBackend},
-};
 pub use state::Sonder;
 
 use std::env;
@@ -50,8 +45,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.");
 }
-
-
 
 fn init_logging() {
     if let Ok(env_filter) = tracing_subscriber::EnvFilter::try_from_default_env() {
