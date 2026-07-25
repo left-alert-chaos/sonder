@@ -1,4 +1,10 @@
-use std::{ffi::OsString, sync::Arc};
+use std::{
+    ffi::OsString,
+    sync::Arc,
+    cell::RefCell,
+    fs::OpenOptions,
+    error,
+};
 
 use smithay::{
     desktop::{PopupManager, Space, Window, WindowSurfaceType},
@@ -19,8 +25,18 @@ use smithay::{
         shell::xdg::XdgShellState,
         shm::ShmState,
         socket::ListeningSocketSource,
-    }
+    },
+    backend::{
+        renderer::gles::GlesRenderer,
+        allocator::gbm,
+        egl::{
+            EGLDisplay,
+            EGLContext,
+        },
+    },
 };
+
+use crate::utils::gpu_path;
 
 pub struct Sonder {
     pub start_time: std::time::Instant,
@@ -38,10 +54,11 @@ pub struct Sonder {
     pub data_device_state: DataDeviceState,
     pub popups: PopupManager,
     pub seat: Seat<Self>,
+    pub renderer: Arc<RefCell<GlesRenderer>>,
 }
 
 impl Sonder {
-    pub fn new(event_loop: &mut EventLoop<Self>, display: Display<Self>) -> Self {
+    pub fn new(event_loop: &mut EventLoop<Self>, display: Display<Self>) -> Result<Self, Box<dyn error::Error>> {
         let start_time = std::time::Instant::now();
 
         let dh = display.handle();
@@ -70,7 +87,19 @@ impl Sonder {
         
         let loop_signal = event_loop.get_signal();
 
-        Self {
+        //build the GlesRenderer used by the compositor
+        let gpu_file = OpenOptions::new().read(true).write(true).open(gpu_path()?)?;
+        let gbm = gbm::GbmDevice::new(gpu_file)?;
+        let egl_disp = unsafe {
+            EGLDisplay::new(gbm)?
+        };
+        let egl = EGLContext::new(&egl_disp)?;
+        let renderer = unsafe {
+            GlesRenderer::new(egl)?
+        };
+
+
+        Ok(Self {
             start_time,
             display_handle: dh,
             space,
@@ -84,7 +113,8 @@ impl Sonder {
             data_device_state,
             popups,
             seat,
-        }
+            renderer: Arc::new(RefCell::new(renderer)),
+        })
     }
 
     pub fn surface_under(&self, pos: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
