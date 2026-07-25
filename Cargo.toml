@@ -13,6 +13,9 @@ default-features = false
 features = [
 	"backend_winit",
 	"backend_libinput",
+	"backend_udev",
+	"backend_drm",
+	"backend_gbm",
 	"wayland_frontend",
 	"desktop",
 ]
