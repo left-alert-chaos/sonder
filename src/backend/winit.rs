@@ -119,7 +119,7 @@ pub fn init_winit(
 pub fn start() -> Result<(), Box<dyn std::error::Error>> {
     let mut event_loop: EventLoop<Sonder> = EventLoop::try_new()?;
     let display: Display<Sonder> = Display::new()?;
-    let mut state = Sonder::new(&mut event_loop, display);
+    let mut state = Sonder::new(&mut event_loop, display)?;
     crate::winit::init_winit(&mut event_loop, &mut state)?;
 
     //set WAYLAND_DISPLAY to Sonder's socket
