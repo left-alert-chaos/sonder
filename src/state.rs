@@ -4,6 +4,7 @@ use std::{
     cell::RefCell,
     fs::OpenOptions,
     error,
+    os::fd::OwnedFd,
 };
 
 use smithay::{
@@ -15,9 +16,13 @@ use smithay::{
             Display, DisplayHandle,
             backend::{ClientData, ClientId, DisconnectReason},
             protocol::wl_surface::WlSurface,
-        }
+        },
+        drm::control::{
+            Device,
+            connector::State as ConnectorState,
+        },
     },
-    utils::{Logical, Point},
+    utils::{Logical, Point, DeviceFd},
     wayland::{
         compositor::{CompositorClientState, CompositorState},
         output::OutputManagerState,
@@ -32,6 +37,12 @@ use smithay::{
         egl::{
             EGLDisplay,
             EGLContext,
+        },
+        drm::{
+            DrmDevice,
+            DrmDeviceNotifier,
+            DrmDeviceFd,
+            DrmSurface,
         },
     },
 };
@@ -55,6 +66,7 @@ pub struct Sonder {
     pub popups: PopupManager,
     pub seat: Seat<Self>,
     pub renderer: Arc<RefCell<GlesRenderer>>,
+    pub drm_surfaces: Vec<DrmSurface>,
 }
 
 impl Sonder {
@@ -87,9 +99,9 @@ impl Sonder {
         
         let loop_signal = event_loop.get_signal();
 
-        //build the GlesRenderer used by the compositor
+        //build the GlesRenderer and DrmDevice used by the compositor
         let gpu_file = OpenOptions::new().read(true).write(true).open(gpu_path()?)?;
-        let gbm = gbm::GbmDevice::new(gpu_file)?;
+        let gbm = gbm::GbmDevice::new(gpu_file.try_clone()?)?;
         let egl_disp = unsafe {
             EGLDisplay::new(gbm)?
         };
@@ -98,6 +110,41 @@ impl Sonder {
             GlesRenderer::new(egl)?
         };
 
+        //get monitors
+        let (mut drm, drm_event) = DrmDevice::new( //I hate this
+            DrmDeviceFd::new(
+                DeviceFd::from(
+                    OwnedFd::from(gpu_file)
+                )
+            ),
+            false
+        )?;
+        let mut drm_surfaces: Vec<DrmSurface> = Vec::new();
+        for con_handle in drm.resource_handles()?.connectors {
+            let con = drm.get_connector(con_handle, true)?;
+
+            //if it's connected, continue
+            if con.state() == ConnectorState::Connected {
+                //get connector info
+                let handle = con.current_encoder().or_else(|| con.encoders().first().copied());
+
+                if let Some(handle) = handle {
+                    let encoder = drm.get_encoder(handle)?;
+
+                    //make sure there is a crtc and get the first mode if there is one
+                    if let Some(crtc) = encoder.crtc() && let Some(mode) = con.modes().first() {
+                        //actually create the surface, which represents a screen
+                        drm_surfaces.push(
+                            drm.create_surface(
+                                crtc,
+                                *mode,
+                                &[con.handle()],
+                            )?
+                        );
+                    }
+                }
+            }
+        }
 
         Ok(Self {
             start_time,
@@ -114,6 +161,7 @@ impl Sonder {
             popups,
             seat,
             renderer: Arc::new(RefCell::new(renderer)),
+            drm_surfaces,
         })
     }
 
