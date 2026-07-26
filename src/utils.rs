@@ -27,9 +27,9 @@ pub fn gpu_path() -> std::io::Result<String> {
     let mut card_num = 0;
     let mut name;
     loop {
-        name = format!("/dev/dri/card{card_num}");
+        name = format!("card{card_num}");
         if file_names.contains(&name) {
-            eprintln!("utils::gpu_path(): Returning Ok({name})");
+            name = format!("/dev/dri/{name}");
             return Ok(name)
         }
 
