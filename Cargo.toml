@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 bitflags = "2.2.1"
+drm-fourcc = "2.2.0"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 
 [dependencies.smithay]
