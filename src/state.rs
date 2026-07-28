@@ -21,8 +21,9 @@ use smithay::{
             Device,
             connector::State as ConnectorState,
         },
+        gbm::AsRaw,
     },
-    utils::{Logical, Point, DeviceFd},
+    utils::{Logical, Point, DeviceFd, Size},
     wayland::{
         compositor::{CompositorClientState, CompositorState},
         output::OutputManagerState,
@@ -33,10 +34,18 @@ use smithay::{
     },
     backend::{
         renderer::gles::GlesRenderer,
-        allocator::gbm,
+        allocator::{
+            gbm::{
+                self as gbm_mod,
+                GbmAllocator,
+            },
+            Swapchain,
+        },
         egl::{
             EGLDisplay,
             EGLContext,
+            EGLSurface,
+            native::EGLSurfacelessDisplay,
         },
         drm::{
             DrmDevice,
@@ -45,7 +54,13 @@ use smithay::{
             DrmSurface,
         },
     },
+    output::{
+        Output,
+        PhysicalProperties,
+        Subpixel,
+    },
 };
+use drm_fourcc::DrmFourcc;
 
 use crate::utils::gpu_path;
 
@@ -66,7 +81,7 @@ pub struct Sonder {
     pub popups: PopupManager,
     pub seat: Seat<Self>,
     pub renderer: Arc<RefCell<GlesRenderer>>,
-    pub drm_surfaces: Vec<DrmSurface>,
+    pub screens: Vec<Screen>,
 }
 
 impl Sonder {
@@ -101,9 +116,13 @@ impl Sonder {
 
         //build the GlesRenderer and DrmDevice used by the compositor
         let gpu_file = OpenOptions::new().read(true).write(true).open(gpu_path()?)?;
-        let gbm = gbm::GbmDevice::new(gpu_file.try_clone()?)?;
+        let gbm = gbm_mod::GbmDevice::new(gpu_file.try_clone()?)?;
         let egl_disp = unsafe {
-            EGLDisplay::new(gbm)?
+            EGLDisplay::new(
+                gbm_mod::GbmDevice::new(
+                    gbm.try_clone()?
+                )?
+            )?
         };
         let egl = EGLContext::new(&egl_disp)?;
         let renderer = unsafe {
@@ -119,11 +138,11 @@ impl Sonder {
             ),
             false
         )?;
-        let mut drm_surfaces: Vec<DrmSurface> = Vec::new();
+        let mut screens: Vec<Screen> = Vec::new();
         for con_handle in drm.resource_handles()?.connectors {
             let con = drm.get_connector(con_handle, true)?;
 
-            //if it's connected, continue
+            //if it's connected, continue and build the screen
             if con.state() == ConnectorState::Connected {
                 //get connector info
                 let handle = con.current_encoder().or_else(|| con.encoders().first().copied());
@@ -134,13 +153,48 @@ impl Sonder {
                     //make sure there is a crtc and get the first mode if there is one
                     if let Some(crtc) = encoder.crtc() && let Some(mode) = con.modes().first() {
                         //actually create the surface, which represents a screen
-                        drm_surfaces.push(
-                            drm.create_surface(
-                                crtc,
-                                *mode,
-                                &[con.handle()],
-                            )?
+                        let drm = drm.create_surface(
+                            crtc,
+                            *mode,
+                            &[con.handle()],
+                        )?;
+
+                        let (w, h) = mode.size();
+                        let w = w as u32;
+                        let h = h as u32;
+
+                        let g_alloc = GbmAllocator::new(
+                            gbm_mod::GbmDevice::new(
+                                gbm.try_clone()?
+                            )?,
+                            gbm_mod::GbmBufferFlags::SCANOUT | gbm_mod::GbmBufferFlags::RENDERING,
                         );
+
+                        let swap = Swapchain::new(
+                            g_alloc,
+                            w,
+                            h,
+                            DrmFourcc::Xrgb8888,
+                            Vec::new(),
+                        );
+
+                        //this is mostly bullshit because I don't know how to detect specs
+                        let out = Output::new(
+                            String::from("I guess this has a name"),
+                            PhysicalProperties {
+                                size: Size::new(w as i32, h as i32),
+                                subpixel: Subpixel::Unknown,
+                                make: String::from("BigTech Inc"),
+                                model: String::from("SuperScreen v6.7"), //siiiiix seeeeeven
+                                serial_number: String::from("67676767676767"),
+                            },
+                        );
+
+                        screens.push(Screen {
+                            drm,
+                            swap,
+                            out,
+                        });
                     }
                 }
             }
@@ -161,7 +215,7 @@ impl Sonder {
             popups,
             seat,
             renderer: Arc::new(RefCell::new(renderer)),
-            drm_surfaces,
+            screens,
         })
     }
 
@@ -213,4 +267,11 @@ pub struct ClientState {
 impl ClientData for ClientState {
     fn initialized(&self, _client_id: ClientId) {}
     fn disconnected(&self, _client_id: ClientId, _reason: DisconnectReason) {}
+}
+
+///A poorly-named struct holding everything needed to represent a hardware screen
+pub struct Screen {
+    pub drm: DrmSurface,
+    pub swap: Swapchain<GbmAllocator<std::fs::File>>,
+    pub out: Output,
 }
